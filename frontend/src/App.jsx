@@ -19,7 +19,7 @@ export default function App() {
     setStripDataUrl(null);
 
     const sessionPhotos = [];
-    const totalPhotos = 3;
+    const totalPhotos = 4; // Updated to 4 photos
 
     for (let i = 0; i < totalPhotos; i++) {
       await startCountdown();
@@ -48,7 +48,7 @@ export default function App() {
     link.click();
   };
 
-  return (
+ return (
     <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center p-8 gap-8">
       <header className="text-center">
         <h1 className="text-4xl font-black text-indigo-400 tracking-wider">PicPod</h1>
@@ -72,7 +72,7 @@ export default function App() {
             disabled={!isCameraReady || isSessionActive}
             className="px-8 py-4 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-lg font-bold rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer"
           >
-            {isSessionActive ? 'Capturing Session...' : '🚀 Start 3-Photo Session'}
+            {isSessionActive ? 'Capturing Session...' : '🚀 Start 4-Photo Session'}
           </button>
         </div>
 
@@ -82,7 +82,7 @@ export default function App() {
             <h2 className="text-xl font-bold text-slate-200">Your Photo Strip</h2>
 
             {/* Theme Selector */}
-            {photos.length === 3 && (
+            {photos.length === 4 && (
               <div className="flex gap-2">
                 {['dark', 'classic', 'retro'].map((t) => (
                   <button
@@ -101,7 +101,7 @@ export default function App() {
             )}
           </div>
 
-          {photos.length === 3 ? (
+          {photos.length === 4 ? (
             <div className="flex flex-col items-center gap-4 w-full">
               <PhotoStripCanvas
                 photos={photos}

@@ -1,93 +1,104 @@
 import { useEffect, useRef } from 'react';
 
-export const PhotoStripCanvas = ({ photos, theme = 'dark', onCanvasGenerated }) => {
+export function PhotoStripCanvas({ photos, theme = 'dark', onCanvasGenerated }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
-    if (photos.length !== 3) return;
+    if (!photos || photos.length === 0) return;
 
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
 
-    // Layout configuration (in pixels)
-    const stripWidth = 600;
-    const padding = 30;
-    const photoWidth = stripWidth - padding * 2; // 540px
-    const photoHeight = 360; // 3:2 ratio preview
-    const footerHeight = 120;
+    // Layout configuration
+    const padding = 24;
+    const photoWidth = 400; // Expanded width to eliminate squishing
+    const photoHeight = 300; // Standard 4:3 webcam ratio
+    const gap = 16;
+    const footerHeight = 100;
+    const numPhotos = photos.length;
 
-    // Total strip height = top/bottom padding + 3 photos + gaps between photos + footer
-    const photoGap = 20;
-    const stripHeight = padding * 2 + photoHeight * 3 + photoGap * 2 + footerHeight;
+    // Total Canvas Dimensions
+    const canvasWidth = photoWidth + padding * 2;
+    const canvasHeight = padding + numPhotos * photoHeight + (numPhotos - 1) * gap + footerHeight;
 
-    canvas.width = stripWidth;
-    canvas.height = stripHeight;
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
 
-    // Apply color themes
+    // Theme Colors
     const themes = {
-      dark: { bg: '#0f172a', text: '#f8fafc', accent: '#6366f1' },
-      classic: { bg: '#ffffff', text: '#0f172a', accent: '#334155' },
-      retro: { bg: '#fef3c7', text: '#78350f', accent: '#d97706' },
+      dark: { bg: '#0f172a', text: '#818cf8', subtext: '#94a3b8' },
+      classic: { bg: '#ffffff', text: '#0f172a', subtext: '#64748b' },
+      retro: { bg: '#fef3c7', text: '#b45309', subtext: '#d97706' },
     };
 
     const currentTheme = themes[theme] || themes.dark;
 
     // 1. Draw Background
     ctx.fillStyle = currentTheme.bg;
-    ctx.fillRect(0, 0, stripWidth, stripHeight);
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
-    // 2. Load and draw photos asynchronously
-    const loadImagePromises = photos.map((src) => {
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => resolve(img);
-        img.src = src;
-      });
-    });
+    // 2. Load and Draw Images (Center-Cropped / Object-Cover)
+    let loadedCount = 0;
 
-    Promise.all(loadImagePromises).then((images) => {
-      images.forEach((img, index) => {
-        const yPos = padding + index * (photoHeight + photoGap);
+    photos.forEach((photoSrc, index) => {
+      const img = new Image();
+      img.src = photoSrc;
+      img.onload = () => {
+        const x = padding;
+        const y = padding + index * (photoHeight + gap);
 
-        // Draw photo frame/border
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(padding - 4, yPos - 4, photoWidth + 8, photoHeight + 8);
+        // Aspect ratio cover calculations
+        const imgAspect = img.width / img.height;
+        const targetAspect = photoWidth / photoHeight;
 
-        // Draw photo
-        ctx.drawImage(img, padding, yPos, photoWidth, photoHeight);
-      });
+        let sx, sy, sWidth, sHeight;
 
-      // 3. Draw Footer Branding & Date Stamp
-      const footerY = stripHeight - footerHeight + 20;
+        if (imgAspect > targetAspect) {
+          sHeight = img.height;
+          sWidth = img.height * targetAspect;
+          sx = (img.width - sWidth) / 2;
+          sy = 0;
+        } else {
+          sWidth = img.width;
+          sHeight = img.width / targetAspect;
+          sx = 0;
+          sy = (img.height - sHeight) / 2;
+        }
 
-      // Brand Title
-      ctx.fillStyle = currentTheme.accent;
-      ctx.font = 'bold 36px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('PicPod', stripWidth / 2, footerY + 30);
+        ctx.drawImage(img, sx, sy, sWidth, sHeight, x, y, photoWidth, photoHeight);
 
-      // Date Stamp
-      const dateString = new Date().toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-      });
+        loadedCount++;
+        if (loadedCount === numPhotos) {
+          // 3. Draw Branding & Date
+          const footerY = canvasHeight - footerHeight + 35;
 
-      ctx.fillStyle = currentTheme.text;
-      ctx.font = '500 18px sans-serif';
-      ctx.fillText(dateString, stripWidth / 2, footerY + 65);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = currentTheme.text;
+          ctx.font = 'bold 28px sans-serif';
+          ctx.fillText('PicPod', canvasWidth / 2, footerY);
 
-      // Notify parent component with generated strip image URL
-      if (onCanvasGenerated) {
-        onCanvasGenerated(canvas.toDataURL('image/png'));
-      }
+          ctx.fillStyle = currentTheme.subtext;
+          ctx.font = '500 14px sans-serif';
+          const dateStr = new Date().toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          });
+          ctx.fillText(dateStr, canvasWidth / 2, footerY + 24);
+
+          // Emit generated Data URL for downloading
+          if (onCanvasGenerated) {
+            onCanvasGenerated(canvas.toDataURL('image/png'));
+          }
+        }
+      };
     });
   }, [photos, theme, onCanvasGenerated]);
 
   return (
-    <div className="flex flex-col items-center gap-4">
-      <canvas ref={canvasRef} className="rounded-lg shadow-2xl max-w-75 h-auto border border-slate-800" />
-    </div>
+    <canvas
+      ref={canvasRef}
+      className="rounded-xl shadow-2xl max-w-full h-auto border border-slate-800"
+    />
   );
-};
+}
