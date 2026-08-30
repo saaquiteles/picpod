@@ -15,7 +15,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/photos")
-@CrossOrigin(origins = "http://localhost:5173") // Allow requests from React frontend
+@CrossOrigin(origins = "http://localhost:5173", allowedHeaders = "*", methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.OPTIONS})
 public class PhotoController {
 
     private static final String UPLOAD_DIR = "uploads/";
@@ -27,17 +27,17 @@ public class PhotoController {
         }
 
         try {
-            // Ensure uploads directory exists
+            // Create uploads directory if missing
             File uploadFolder = new File(UPLOAD_DIR);
             if (!uploadFolder.exists()) {
                 uploadFolder.mkdirs();
             }
 
-            // Generate unique filename to avoid overwriting
+            // Generate unique filename
             String fileName = UUID.randomUUID() + ".png";
             Path filePath = Paths.get(UPLOAD_DIR + fileName);
 
-            // Save file bytes to server storage
+            // Write file bytes to disk
             Files.write(filePath, file.getBytes());
 
             String fileUrl = "http://localhost:8080/uploads/" + fileName;
@@ -47,8 +47,9 @@ public class PhotoController {
                 "fileUrl", fileUrl
             ));
         } catch (IOException e) {
+            e.printStackTrace(); // Log full stack trace in backend terminal
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Failed to save photo strip on server"));
+                    .body(Map.of("error", "Failed to save photo strip on server: " + e.getMessage()));
         }
     }
 }
