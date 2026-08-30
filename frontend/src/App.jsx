@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useCamera } from './hooks/useCamera';
 import { useCountdown } from './hooks/useCountdown';
 import { CameraPreview } from './components/CameraPreview';
@@ -12,6 +12,18 @@ export default function App() {
   const [isSessionActive, setIsSessionActive] = useState(false);
   const [theme, setTheme] = useState('dark');
   const [stripDataUrl, setStripDataUrl] = useState(null);
+  const [totalSessions, setTotalSessions] = useState(0);
+
+  useEffect(() => {
+    fetch('http://localhost:8080/api/sessions/stats')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.totalSessions !== undefined) {
+          setTotalSessions(data.totalSessions);
+        }
+      })
+      .catch((err) => console.log('Backend offline or unreachable for stats:', err));
+  }, []);
 
   const handleStartSession = async () => {
     setIsSessionActive(true);
@@ -19,7 +31,7 @@ export default function App() {
     setStripDataUrl(null);
 
     const sessionPhotos = [];
-    const totalPhotos = 4; // Updated to 4 photos
+    const totalPhotos = 4;
 
     for (let i = 0; i < totalPhotos; i++) {
       await startCountdown();
@@ -38,6 +50,15 @@ export default function App() {
 
   const handleCanvasGenerated = useCallback((dataUrl) => {
     setStripDataUrl(dataUrl);
+
+    fetch('http://localhost:8080/api/sessions/log', { method: 'POST' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.totalSessions !== undefined) {
+          setTotalSessions(data.totalSessions);
+        }
+      })
+      .catch((err) => console.log('Could not log session to backend:', err));
   }, []);
 
   const handleDownloadStrip = () => {
@@ -48,11 +69,16 @@ export default function App() {
     link.click();
   };
 
- return (
+  return (
     <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center p-8 gap-8">
       <header className="text-center">
         <h1 className="text-4xl font-black text-indigo-400 tracking-wider">PicPod</h1>
         <p className="text-slate-400 text-sm mt-1">Web-Based Photo Booth</p>
+        {totalSessions > 0 && (
+          <span className="inline-block mt-2 px-3 py-1 bg-slate-900 border border-slate-800 rounded-full text-xs text-indigo-300 font-semibold">
+            📸 {totalSessions} total strip{totalSessions > 1 ? 's' : ''} generated
+          </span>
+        )}
       </header>
 
       <main className="flex flex-col lg:flex-row gap-8 items-start justify-center w-full max-w-6xl">
