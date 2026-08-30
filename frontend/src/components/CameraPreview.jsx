@@ -1,15 +1,19 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
+import { Countdown } from './Countdown';
 
-export const CameraPreview = ({ videoRef, isCameraReady, error, onStart, onStop }) => {
+export const CameraPreview = ({ videoRef, isCameraReady, error, countdown, onStart, onStop }) => {
   useEffect(() => {
-    onStart(); // Turn on camera when component mounts
-    return () => onStop(); // Cleanup/turn off camera when component unmounts
+    onStart();
+    return () => onStop();
   }, [onStart, onStop]);
 
   return (
     <div className="relative w-full max-w-2xl bg-black rounded-2xl overflow-hidden shadow-2xl border-4 border-slate-800 aspect-video flex items-center justify-center">
+      {/* Live Countdown Overlay */}
+      <Countdown count={countdown} />
+
       {error && (
-        <div className="p-6 text-center text-red-400 bg-slate-900/90 max-w-md rounded-xl">
+        <div className="p-6 text-center text-red-400 bg-slate-900/90 max-w-md rounded-xl z-20">
           <p className="font-semibold text-lg mb-2">Camera Error</p>
           <p className="text-sm">{error}</p>
         </div>
@@ -22,7 +26,6 @@ export const CameraPreview = ({ videoRef, isCameraReady, error, onStart, onStop 
         </div>
       )}
 
-      {/* Modern mirrored webcam feed */}
       <video
         ref={videoRef}
         autoPlay
