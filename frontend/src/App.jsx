@@ -13,6 +13,47 @@ export default function App() {
   const [theme, setTheme] = useState('dark');
   const [stripDataUrl, setStripDataUrl] = useState(null);
 
+  // Inside App.jsx
+const [uploadStatus, setUploadStatus] = useState(null);
+const [isUploading, setIsUploading] = useState(false);
+
+const handleUploadToServer = async () => {
+  if (!stripDataUrl) return;
+
+  setIsUploading(true);
+  setUploadStatus(null);
+
+  try {
+    // 1. Convert base64 dataUrl to Blob file object
+    const response = await fetch(stripDataUrl);
+    const blob = await response.blob();
+    const file = new File([blob], `strip-${Date.now()}.png`, { type: 'image/png' });
+
+    // 2. Wrap file in FormData
+    const formData = new FormData();
+    formData.append('file', file);
+
+    // 3. POST to Spring Boot API
+    const apiResponse = await fetch('http://localhost:8080/api/photos/upload', {
+      method: 'POST',
+      body: formData,
+    });
+
+    const data = await apiResponse.json();
+
+    if (apiResponse.ok) {
+      setUploadStatus(`Saved to server! URL: ${data.fileUrl}`);
+    } else {
+      setUploadStatus(`Upload failed: ${data.error}`);
+    }
+  } catch (err) {
+    console.error('Upload error:', err);
+    setUploadStatus('Upload failed. Ensure backend server is running.');
+  } finally {
+    setIsUploading(false);
+  }
+};
+
   const handleStartSession = async () => {
     setIsSessionActive(true);
     setPhotos([]);
@@ -116,6 +157,20 @@ export default function App() {
               >
                 📥 Download Photo Strip
               </button>
+
+              <button
+                onClick={handleUploadToServer}
+                disabled={!stripDataUrl || isUploading}
+                className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-bold rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+              >
+                {isUploading ? 'Uploading...' : '☁️ Save to Server Cloud'}
+              </button>
+
+              {uploadStatus && (
+                <p className="text-xs text-center text-slate-400 mt-1 break-all bg-slate-950 p-2 rounded-lg border border-slate-800">
+                  {uploadStatus}
+                </p>
+              )}
             </div>
           ) : (
             <div className="w-full max-w-75 h-125 bg-slate-950 rounded-xl border border-dashed border-slate-800 flex flex-col items-center justify-center gap-2 text-slate-600">
