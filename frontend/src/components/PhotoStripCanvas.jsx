@@ -88,7 +88,7 @@ export function PhotoStripCanvas({ photos, theme = 'dark', onCanvasGenerated }) 
   return (
     <canvas
       ref={canvasRef}
-      className="rounded-xl shadow-2xl max-w-full h-auto border border-slate-800"
+      className="rounded-xl shadow-2xl max-w-full max-h-[50vh] w-auto h-auto object-contain border border-slate-800"
     />
   );
 }

@@ -70,18 +70,18 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center p-8 gap-8">
+    <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center p-4 lg:p-6 gap-6">
       <header className="text-center">
-        <h1 className="text-4xl font-black text-indigo-400 tracking-wider">PicPod</h1>
-        <p className="text-slate-400 text-sm mt-1">Web-Based Photo Booth</p>
+        <h1 className="text-3xl lg:text-4xl font-black text-indigo-400 tracking-wider">PicPod</h1>
+        <p className="text-slate-400 text-xs lg:text-sm mt-0.5">Web-Based Photo Booth</p>
         {totalSessions > 0 && (
-          <span className="inline-block mt-2 px-3 py-1 bg-slate-900 border border-slate-800 rounded-full text-xs text-indigo-300 font-semibold">
+          <span className="inline-block mt-1.5 px-3 py-0.5 bg-slate-900 border border-slate-800 rounded-full text-xs text-indigo-300 font-semibold">
             📸 {totalSessions} total strip{totalSessions > 1 ? 's' : ''} generated
           </span>
         )}
       </header>
 
-      <main className="flex flex-col lg:flex-row gap-8 items-start justify-center w-full max-w-6xl">
+      <main className="flex flex-col lg:flex-row gap-6 items-stretch justify-center w-full max-w-5xl">
         {/* Left Column: Camera Feed */}
         <div className="flex flex-col items-center gap-4 w-full lg:w-1/2">
           <CameraPreview
@@ -96,25 +96,25 @@ export default function App() {
           <button
             onClick={handleStartSession}
             disabled={!isCameraReady || isSessionActive}
-            className="px-8 py-4 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-lg font-bold rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer"
+            className="w-full max-w-sm py-3 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-base font-bold rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer"
           >
             {isSessionActive ? 'Capturing Session...' : '🚀 Start 4-Photo Session'}
           </button>
         </div>
 
-        {/* Right Column: Dynamic Photo Strip Preview */}
-        <div className="flex flex-col items-center gap-6 w-full lg:w-1/2 bg-slate-900 p-6 rounded-2xl border border-slate-800">
+        {/* Right Column: Compact Photo Strip Preview */}
+        <div className="flex flex-col items-center justify-between gap-4 w-full lg:w-1/2 bg-slate-900 p-5 rounded-2xl border border-slate-800 lg:sticky lg:top-6 self-start max-h-[85vh]">
           <div className="flex items-center justify-between w-full">
-            <h2 className="text-xl font-bold text-slate-200">Your Photo Strip</h2>
+            <h2 className="text-lg font-bold text-slate-200">Your Photo Strip</h2>
 
             {/* Theme Selector */}
             {photos.length === 4 && (
-              <div className="flex gap-2">
+              <div className="flex gap-1.5">
                 {['dark', 'classic', 'retro'].map((t) => (
                   <button
                     key={t}
                     onClick={() => setTheme(t)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize border transition-all ${
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize border transition-all ${
                       theme === t
                         ? 'bg-indigo-600 border-indigo-500 text-white'
                         : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
@@ -128,7 +128,7 @@ export default function App() {
           </div>
 
           {photos.length === 4 ? (
-            <div className="flex flex-col items-center gap-4 w-full">
+            <div className="flex flex-col items-center gap-3 w-full overflow-hidden">
               <PhotoStripCanvas
                 photos={photos}
                 theme={theme}
@@ -138,14 +138,14 @@ export default function App() {
               <button
                 onClick={handleDownloadStrip}
                 disabled={!stripDataUrl}
-                className="w-full max-w-75 py-3 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 text-white font-bold rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                className="w-full max-w-64 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 text-white text-sm font-bold rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
               >
                 📥 Download Photo Strip
               </button>
             </div>
           ) : (
-            <div className="w-full max-w-75 h-125 bg-slate-950 rounded-xl border border-dashed border-slate-800 flex flex-col items-center justify-center gap-2 text-slate-600">
-              <span className="text-3xl">🎞️</span>
+            <div className="w-full max-w-64 h-80 bg-slate-950 rounded-xl border border-dashed border-slate-800 flex flex-col items-center justify-center gap-2 text-slate-600 my-auto">
+              <span className="text-2xl">🎞️</span>
               <p className="text-xs font-medium">Complete a session to generate strip</p>
             </div>
           )}
