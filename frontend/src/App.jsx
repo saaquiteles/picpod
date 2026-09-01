@@ -4,7 +4,6 @@ import { useCountdown } from './hooks/useCountdown';
 import { CameraPreview } from './components/CameraPreview';
 import { PhotoStripCanvas } from './components/PhotoStripCanvas';
 
-// Web Audio synthesizer helper for beep and shutter effects
 const playSound = (freq = 440, type = 'sine', duration = 0.1) => {
   try {
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -18,7 +17,7 @@ const playSound = (freq = 440, type = 'sine', duration = 0.1) => {
     gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
     osc.stop(audioCtx.currentTime + duration);
   } catch (e) {
-    console.log('Audio playback blocked by browser policy:', e);
+    console.log('Audio blocked:', e);
   }
 };
 
@@ -31,9 +30,25 @@ export default function App() {
   const [theme, setTheme] = useState('dark');
   const [stripDataUrl, setStripDataUrl] = useState(null);
   const [totalSessions, setTotalSessions] = useState(0);
-
-  // ⚡ Declared flash state to resolve ReferenceError
   const [flash, setFlash] = useState(false);
+
+  // Filter & Effects State
+  const [selectedFilter, setSelectedFilter] = useState('normal');
+  const [isMirrored, setIsMirrored] = useState(true);
+
+  // Available Filter Presets
+  const filters = [
+    { id: 'normal', name: 'Normal', css: '' },
+    { id: 'grayscale', name: 'B&W', css: 'grayscale' },
+    { id: 'sepia', name: 'Sepia', css: 'sepia' },
+    { id: 'vintage', name: 'Vintage', css: 'sepia-50 contrast-125 brightness-90' },
+    { id: 'contrast', name: 'Vivid', css: 'contrast-150' },
+    { id: 'warm', name: 'Warm Glow', css: 'sepia-30 saturate-150' },
+    { id: 'cool', name: 'Cool Wave', css: 'hue-rotate-180 saturate-120' },
+    { id: 'cyberpunk', name: 'Cyberpunk', css: 'hue-rotate-270 saturate-200' },
+  ];
+
+  const currentFilterObj = filters.find((f) => f.id === selectedFilter) || filters[0];
 
   useEffect(() => {
     fetch('http://localhost:8080/api/sessions/stats')
@@ -57,7 +72,6 @@ export default function App() {
     for (let i = 0; i < totalPhotos; i++) {
       await startCountdown();
 
-      // Audio shutter + screen flash trigger
       playSound(800, 'square', 0.15);
       setFlash(true);
       setTimeout(() => setFlash(false), 150);
@@ -97,7 +111,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center p-4 lg:p-6 gap-6 relative">
-      {/* Flash overlay element */}
       {flash && (
         <div className="fixed inset-0 bg-white z-50 pointer-events-none transition-opacity duration-100 opacity-90" />
       )}
@@ -113,21 +126,59 @@ export default function App() {
       </header>
 
       <main className="flex flex-col lg:flex-row gap-6 items-stretch justify-center w-full max-w-5xl">
-        {/* Left Column: Camera Feed */}
+        {/* Left Column: Camera Feed & Filter Controls */}
         <div className="flex flex-col items-center gap-4 w-full lg:w-1/2">
           <CameraPreview
             videoRef={videoRef}
             isCameraReady={isCameraReady}
             error={error}
             countdown={countdown}
+            filterClass={currentFilterObj.css}
+            isMirrored={isMirrored}
             onStart={startCamera}
             onStop={stopCamera}
           />
 
+          {/* Symmetrical Camera Effects & Filter Grid */}
+          <div className="w-full max-w-md bg-slate-900 p-4 rounded-2xl border border-slate-800 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">✨ Real-Time Filters</span>
+              
+              {/* Mirror Toggle */}
+              <button
+                onClick={() => setIsMirrored(!isMirrored)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                  isMirrored
+                    ? 'bg-indigo-600 border-indigo-500 text-white'
+                    : 'bg-slate-800 border-slate-700 text-slate-400'
+                }`}
+              >
+                🪞 Mirror Mode
+              </button>
+            </div>
+
+            {/* Symmetrical 4x2 Filter Grid */}
+            <div className="grid grid-cols-4 gap-2">
+              {filters.map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => setSelectedFilter(f.id)}
+                  className={`py-2 px-1 rounded-xl text-xs font-medium border text-center transition-all cursor-pointer ${
+                    selectedFilter === f.id
+                      ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                  }`}
+                >
+                  {f.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <button
             onClick={handleStartSession}
             disabled={!isCameraReady || isSessionActive}
-            className="w-full max-w-sm py-3 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-base font-bold rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer"
+            className="w-full max-w-md py-3.5 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-base font-bold rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer"
           >
             {isSessionActive ? 'Capturing Session...' : '🚀 Start 4-Photo Session'}
           </button>
@@ -138,7 +189,6 @@ export default function App() {
           <div className="flex items-center justify-between w-full">
             <h2 className="text-lg font-bold text-slate-200">Your Photo Strip</h2>
 
-            {/* Theme Selector */}
             {photos.length === 4 && (
               <div className="flex gap-1.5">
                 {['dark', 'classic', 'retro'].map((t) => (
@@ -163,6 +213,7 @@ export default function App() {
               <PhotoStripCanvas
                 photos={photos}
                 theme={theme}
+                filter={selectedFilter}
                 onCanvasGenerated={handleCanvasGenerated}
               />
 
