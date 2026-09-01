@@ -4,6 +4,24 @@ import { useCountdown } from './hooks/useCountdown';
 import { CameraPreview } from './components/CameraPreview';
 import { PhotoStripCanvas } from './components/PhotoStripCanvas';
 
+// Web Audio synthesizer helper for beep and shutter effects
+const playSound = (freq = 440, type = 'sine', duration = 0.1) => {
+  try {
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+    osc.stop(audioCtx.currentTime + duration);
+  } catch (e) {
+    console.log('Audio playback blocked by browser policy:', e);
+  }
+};
+
 export default function App() {
   const { videoRef, isCameraReady, error, startCamera, stopCamera, capturePhoto } = useCamera();
   const { countdown, startCountdown } = useCountdown(3);
@@ -13,6 +31,9 @@ export default function App() {
   const [theme, setTheme] = useState('dark');
   const [stripDataUrl, setStripDataUrl] = useState(null);
   const [totalSessions, setTotalSessions] = useState(0);
+
+  // ⚡ Declared flash state to resolve ReferenceError
+  const [flash, setFlash] = useState(false);
 
   useEffect(() => {
     fetch('http://localhost:8080/api/sessions/stats')
@@ -35,6 +56,11 @@ export default function App() {
 
     for (let i = 0; i < totalPhotos; i++) {
       await startCountdown();
+
+      // Audio shutter + screen flash trigger
+      playSound(800, 'square', 0.15);
+      setFlash(true);
+      setTimeout(() => setFlash(false), 150);
 
       const photoDataUrl = capturePhoto();
       if (photoDataUrl) {
@@ -70,7 +96,12 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center p-4 lg:p-6 gap-6">
+    <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center p-4 lg:p-6 gap-6 relative">
+      {/* Flash overlay element */}
+      {flash && (
+        <div className="fixed inset-0 bg-white z-50 pointer-events-none transition-opacity duration-100 opacity-90" />
+      )}
+
       <header className="text-center">
         <h1 className="text-3xl lg:text-4xl font-black text-indigo-400 tracking-wider">PicPod</h1>
         <p className="text-slate-400 text-xs lg:text-sm mt-0.5">Web-Based Photo Booth</p>
@@ -102,7 +133,7 @@ export default function App() {
           </button>
         </div>
 
-        {/* Right Column: Compact Photo Strip Preview */}
+        {/* Right Column: Dynamic Photo Strip Preview */}
         <div className="flex flex-col items-center justify-between gap-4 w-full lg:w-1/2 bg-slate-900 p-5 rounded-2xl border border-slate-800 lg:sticky lg:top-6 self-start max-h-[85vh]">
           <div className="flex items-center justify-between w-full">
             <h2 className="text-lg font-bold text-slate-200">Your Photo Strip</h2>
