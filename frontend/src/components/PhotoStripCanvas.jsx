@@ -1,6 +1,15 @@
 import { useEffect, useRef } from 'react';
 
-export function PhotoStripCanvas({ photos, theme = 'dark', filter = 'normal', onCanvasGenerated }) {
+export function PhotoStripCanvas({
+  photos,
+  theme = 'dark',
+  filter = 'normal',
+  layout = 'strip', // 'strip' (1x4) or 'grid' (2x2)
+  caption = '',
+  borderStyle = 'solid', // 'solid', 'double', 'none'
+  sticker = 'none', // 'none', 'hearts', 'stars', 'sparkles'
+  onCanvasGenerated,
+}) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -10,32 +19,46 @@ export function PhotoStripCanvas({ photos, theme = 'dark', filter = 'normal', on
     const ctx = canvas.getContext('2d');
 
     const padding = 24;
-    const photoWidth = 400;
     const gap = 16;
-    const footerHeight = 100;
+    const footerHeight = 110;
     const numPhotos = photos.length;
 
     const sampleImg = new Image();
     sampleImg.src = photos[0];
     sampleImg.onload = () => {
       const nativeAspect = sampleImg.width / sampleImg.height;
-      const photoHeight = Math.round(photoWidth / nativeAspect);
 
-      const canvasWidth = photoWidth + padding * 2;
-      const canvasHeight = padding + numPhotos * photoHeight + (numPhotos - 1) * gap + footerHeight;
+      let canvasWidth = 0;
+      let canvasHeight = 0;
+      let photoWidth = 0;
+      let photoHeight = 0;
+
+      // 1. Calculate Canvas Dimensions based on Layout
+      if (layout === 'grid') {
+        photoWidth = 260;
+        photoHeight = Math.round(photoWidth / nativeAspect);
+        canvasWidth = photoWidth * 2 + gap + padding * 2;
+        canvasHeight = photoHeight * 2 + gap + padding * 2 + footerHeight;
+      } else {
+        // Default 1x4 Vertical Strip
+        photoWidth = 400;
+        photoHeight = Math.round(photoWidth / nativeAspect);
+        canvasWidth = photoWidth + padding * 2;
+        canvasHeight = padding + numPhotos * photoHeight + (numPhotos - 1) * gap + footerHeight;
+      }
 
       canvas.width = canvasWidth;
       canvas.height = canvasHeight;
 
+      // Theme Colors
       const themes = {
-        dark: { bg: '#0f172a', text: '#818cf8', subtext: '#94a3b8' },
-        classic: { bg: '#ffffff', text: '#0f172a', subtext: '#64748b' },
-        retro: { bg: '#fef3c7', text: '#b45309', subtext: '#d97706' },
+        dark: { bg: '#0f172a', text: '#818cf8', subtext: '#94a3b8', border: '#334155' },
+        classic: { bg: '#ffffff', text: '#0f172a', subtext: '#64748b', border: '#cbd5e1' },
+        retro: { bg: '#fef3c7', text: '#b45309', subtext: '#d97706', border: '#fde68a' },
       };
 
       const currentTheme = themes[theme] || themes.dark;
 
-      // Filter mapping for Canvas 2D Context
       const filterStyles = {
         normal: 'none',
         grayscale: 'grayscale(100%)',
@@ -47,52 +70,98 @@ export function PhotoStripCanvas({ photos, theme = 'dark', filter = 'normal', on
         cyberpunk: 'hue-rotate(280deg) saturate(200%) contrast(120%)',
       };
 
-      // 1. Draw Background
+      // 2. Draw Main Background
       ctx.fillStyle = currentTheme.bg;
       ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
-      // 2. Render Photos with Filter
+      // 3. Render Photos according to Layout & Border Style
       let loadedCount = 0;
 
       photos.forEach((photoSrc, index) => {
         const img = new Image();
         img.src = photoSrc;
         img.onload = () => {
-          const x = padding;
-          const y = padding + index * (photoHeight + gap);
+          let x = padding;
+          let y = padding;
+
+          if (layout === 'grid') {
+            const col = index % 2;
+            const row = Math.floor(index / 2);
+            x = padding + col * (photoWidth + gap);
+            y = padding + row * (photoHeight + gap);
+          } else {
+            y = padding + index * (photoHeight + gap);
+          }
 
           ctx.save();
           ctx.filter = filterStyles[filter] || 'none';
           ctx.drawImage(img, 0, 0, img.width, img.height, x, y, photoWidth, photoHeight);
           ctx.restore();
 
+          // Apply Frame Borders
+          if (borderStyle !== 'none') {
+            ctx.strokeStyle = currentTheme.border;
+            ctx.lineWidth = borderStyle === 'double' ? 6 : 3;
+            ctx.strokeRect(x, y, photoWidth, photoHeight);
+          }
+
+          // Apply Sticker Overlay to Photos
+          if (sticker !== 'none') {
+            ctx.font = '24px sans-serif';
+            const stickerIcon = sticker === 'hearts' ? '💖' : sticker === 'stars' ? '⭐' : '✨';
+            ctx.fillText(stickerIcon, x + photoWidth - 30, y + 35);
+          }
+
           loadedCount++;
           if (loadedCount === numPhotos) {
-            // 3. Draw Branding & Date
-            const footerY = canvasHeight - footerHeight + 35;
+            // 4. Render Footer Text & Custom Caption
+            const footerY = canvasHeight - footerHeight + 40;
 
             ctx.textAlign = 'center';
             ctx.fillStyle = currentTheme.text;
-            ctx.font = 'bold 28px sans-serif';
-            ctx.fillText('PicPod', canvasWidth / 2, footerY);
+            ctx.font = 'bold 26px sans-serif';
+
+            // Use Custom Caption if provided, otherwise default to "PicPod"
+            const mainText = caption.trim().length > 0 ? caption : 'PicPod';
+            ctx.fillText(mainText, canvasWidth / 2, footerY);
 
             ctx.fillStyle = currentTheme.subtext;
-            ctx.font = '500 14px sans-serif';
+            ctx.font = '500 13px sans-serif';
             const dateStr = new Date().toLocaleDateString('en-US', {
               month: 'short',
               day: 'numeric',
               year: 'numeric',
             });
-            ctx.fillText(dateStr, canvasWidth / 2, footerY + 24);
+            ctx.fillText(`PicPod • ${dateStr}`, canvasWidth / 2, footerY + 24);
 
-            if (onCanvasGenerated) {
+          // 5. Render Dynamic Interactive Stickers onto Export Canvas
+          if (placedStickers && placedStickers.length > 0 && containerWidth && containerHeight) {
+            placedStickers.forEach((stk) => {
+              const scaleX = canvasWidth / containerWidth;
+              const scaleY = canvasHeight / containerHeight;
+
+              const canvasX = stk.x * scaleX;
+              const canvasY = stk.y * scaleY;
+              const fontSize = stk.height * scaleY * 0.7;
+
+              ctx.save();
+              ctx.font = `${fontSize}px sans-serif`;
+              ctx.textBaseline = 'middle';
+              ctx.textAlign = 'center';
+              ctx.fillText(stk.emoji, canvasX + (stk.width * scaleX) / 2, canvasY + (stk.height * scaleY) / 2);
+              ctx.restore();
+            });
+          }
+          
+          //6. Generate final image
+          if (onCanvasGenerated) {
               onCanvasGenerated(canvas.toDataURL('image/png'));
             }
           }
         };
       });
     };
-  }, [photos, theme, filter, onCanvasGenerated]);
+  }, [photos, theme, filter, layout, caption, borderStyle, sticker, onCanvasGenerated]);
 
   return (
     <canvas

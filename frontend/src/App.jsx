@@ -1,8 +1,9 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useCamera } from './hooks/useCamera';
 import { useCountdown } from './hooks/useCountdown';
 import { CameraPreview } from './components/CameraPreview';
 import { PhotoStripCanvas } from './components/PhotoStripCanvas';
+import { InteractiveSticker } from './components/InteractiveSticker';
 
 const playSound = (freq = 440, type = 'sine', duration = 0.1) => {
   try {
@@ -17,7 +18,7 @@ const playSound = (freq = 440, type = 'sine', duration = 0.1) => {
     gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
     osc.stop(audioCtx.currentTime + duration);
   } catch (e) {
-    console.log('Audio blocked:', e);
+    console.log('Audio playback blocked:', e);
   }
 };
 
@@ -32,11 +33,17 @@ export default function App() {
   const [totalSessions, setTotalSessions] = useState(0);
   const [flash, setFlash] = useState(false);
 
-  // Filter & Effects State
+  // Customization States
   const [selectedFilter, setSelectedFilter] = useState('normal');
   const [isMirrored, setIsMirrored] = useState(true);
+  const [layout, setLayout] = useState('strip');
+  const [caption, setCaption] = useState('');
+  const [borderStyle, setBorderStyle] = useState('solid');
 
-  // Available Filter Presets
+  // Interactive Stickers State & Overlay Bounds Ref
+  const [placedStickers, setPlacedStickers] = useState([]);
+  const previewContainerRef = useRef(null);
+
   const filters = [
     { id: 'normal', name: 'Normal', css: '' },
     { id: 'grayscale', name: 'B&W', css: 'grayscale' },
@@ -65,6 +72,7 @@ export default function App() {
     setIsSessionActive(true);
     setPhotos([]);
     setStripDataUrl(null);
+    setPlacedStickers([]);
 
     const sessionPhotos = [];
     const totalPhotos = 4;
@@ -105,8 +113,54 @@ export default function App() {
     if (!stripDataUrl) return;
     const link = document.createElement('a');
     link.href = stripDataUrl;
-    link.download = `picpod-strip-${Date.now()}.png`;
+    link.download = `picpod-${layout}-${Date.now()}.png`;
     link.click();
+  };
+
+  // Expanded Category-Based Sticker Presets (80+ Options)
+  const stickerPresets = [
+    {
+      category: 'Vibes & Sparkles',
+      items: ['💖', '✨', '⭐', '🔥', '👑', '🎉', '📸', '⚡', '💫', '🌟', '💥', '🌈', '💎', '🎨'],
+    },
+    {
+      category: 'Expressions',
+      items: ['😎', '🥳', '🤪', '👀', '💯', '✌️', '🤟', '😇', '🤩', '🤖', '👽', '💀', '👻', '🙈'],
+    },
+    {
+      category: 'Cute & Aesthetic',
+      items: ['🐱', '🐶', '🎀', '🌸', '🧸', '🍓', '🦋', '🐰', '🐼', '🌻', '🌷', '🍒', '🐣', '🍉'],
+    },
+    {
+      category: 'Party & Props',
+      items: ['🕶️', '🎩', '👑', '🍾', '🎈', '🎁', '🍿', '🎧', '🎸', '🎤', '🍕', '🍩', '🧋', '🍦'],
+    },
+    {
+      category: 'Retro & Y2K',
+      items: ['👾', '🕹️', '📼', '📱', '💿', '🧿', '🍀', '🪩', '🔮', '🎲', '🎱', '🔥', '💖', '🚀'],
+    },
+  ];
+  // Sticker Handlers
+  const addSticker = (emoji) => {
+    const newSticker = {
+      id: `sticker-${Date.now()}`,
+      emoji,
+      x: 30,
+      y: 30,
+      width: 48,
+      height: 48,
+    };
+    setPlacedStickers((prev) => [...prev, newSticker]);
+  };
+
+  const updateSticker = (id, newProps) => {
+    setPlacedStickers((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, ...newProps } : s))
+    );
+  };
+
+  const deleteSticker = (id) => {
+    setPlacedStickers((prev) => prev.filter((s) => s.id !== id));
   };
 
   return (
@@ -126,7 +180,7 @@ export default function App() {
       </header>
 
       <main className="flex flex-col lg:flex-row gap-6 items-stretch justify-center w-full max-w-5xl">
-        {/* Left Column: Camera Feed & Filter Controls */}
+        {/* Left Column: Camera Feed & Preset Panel */}
         <div className="flex flex-col items-center gap-4 w-full lg:w-1/2">
           <CameraPreview
             videoRef={videoRef}
@@ -139,12 +193,9 @@ export default function App() {
             onStop={stopCamera}
           />
 
-          {/* Symmetrical Camera Effects & Filter Grid */}
           <div className="w-full max-w-md bg-slate-900 p-4 rounded-2xl border border-slate-800 flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">✨ Real-Time Filters</span>
-              
-              {/* Mirror Toggle */}
               <button
                 onClick={() => setIsMirrored(!isMirrored)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
@@ -157,7 +208,6 @@ export default function App() {
               </button>
             </div>
 
-            {/* Symmetrical 4x2 Filter Grid */}
             <div className="grid grid-cols-4 gap-2">
               {filters.map((f) => (
                 <button
@@ -166,7 +216,7 @@ export default function App() {
                   className={`py-2 px-1 rounded-xl text-xs font-medium border text-center transition-all cursor-pointer ${
                     selectedFilter === f.id
                       ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
                   }`}
                 >
                   {f.name}
@@ -184,38 +234,152 @@ export default function App() {
           </button>
         </div>
 
-        {/* Right Column: Dynamic Photo Strip Preview */}
-        <div className="flex flex-col items-center justify-between gap-4 w-full lg:w-1/2 bg-slate-900 p-5 rounded-2xl border border-slate-800 lg:sticky lg:top-6 self-start max-h-[85vh]">
-          <div className="flex items-center justify-between w-full">
-            <h2 className="text-lg font-bold text-slate-200">Your Photo Strip</h2>
+        {/* Right Column: Customization & Dynamic Canvas */}
+        <div className="flex flex-col items-center justify-between gap-4 w-full lg:w-1/2 bg-slate-900 p-5 rounded-2xl border border-slate-800 lg:sticky lg:top-6 self-start max-h-[85vh] overflow-y-auto">
+          <div className="flex flex-col gap-3 w-full">
+            <div className="flex items-center justify-between w-full">
+              <h2 className="text-lg font-bold text-slate-200">Your Photo Strip</h2>
 
+              {photos.length === 4 && (
+                <div className="flex gap-1.5">
+                  {['dark', 'classic', 'retro'].map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => setTheme(t)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize border transition-all ${
+                        theme === t
+                          ? 'bg-indigo-600 border-indigo-500 text-white'
+                          : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Customization Options Bar */}
             {photos.length === 4 && (
-              <div className="flex gap-1.5">
-                {['dark', 'classic', 'retro'].map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => setTheme(t)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize border transition-all ${
-                      theme === t
-                        ? 'bg-indigo-600 border-indigo-500 text-white'
-                        : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
+              <div className="flex flex-col gap-2.5 bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs">
+                {/* Layout & Border Controls */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-400 font-medium mr-1">Layout:</span>
+                    <button
+                      onClick={() => setLayout('strip')}
+                      className={`px-2 py-1 rounded-md border font-semibold ${
+                        layout === 'strip' ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-900 border-slate-800 text-slate-400'
+                      }`}
+                    >
+                      1x4 Strip
+                    </button>
+                    <button
+                      onClick={() => setLayout('grid')}
+                      className={`px-2 py-1 rounded-md border font-semibold ${
+                        layout === 'grid' ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-900 border-slate-800 text-slate-400'
+                      }`}
+                    >
+                      2x2 Grid
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-400 font-medium mr-1">Border:</span>
+                    {['solid', 'double', 'none'].map((b) => (
+                      <button
+                        key={b}
+                        onClick={() => setBorderStyle(b)}
+                        className={`px-2 py-1 rounded-md border font-semibold capitalize ${
+                          borderStyle === b ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-900 border-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {b}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Mass Sticker Picker Tray */}
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400 font-medium text-xs">Add Stickers:</span>
+                    {placedStickers.length > 0 && (
+                      <button
+                        onClick={() => setPlacedStickers([])}
+                        className="text-[10px] font-bold text-rose-400 hover:text-rose-300 underline cursor-pointer"
+                      >
+                        Clear All ({placedStickers.length})
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-2 bg-slate-900 p-2.5 rounded-xl border border-slate-800 max-h-48 overflow-y-auto custom-scrollbar">
+                    {stickerPresets.map((group) => (
+                      <div key={group.category} className="flex flex-col gap-1">
+                        <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">
+                          {group.category}
+                        </span>
+                        <div className="flex flex-wrap gap-1.5 py-0.5">
+                          {group.items.map((emoji, idx) => (
+                            <button
+                              key={`${group.category}-${idx}`}
+                              onClick={() => addSticker(emoji)}
+                              className="w-8 h-8 flex items-center justify-center bg-slate-950 hover:bg-indigo-600/30 border border-slate-800 hover:border-indigo-500/50 rounded-lg text-lg transition-all active:scale-90 cursor-pointer shrink-0"
+                              title={`Add ${emoji}`}
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Caption Input */}
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-400 font-medium">Caption:</span>
+                  <input
+                    type="text"
+                    maxLength={25}
+                    placeholder="e.g. PicPod Memories"
+                    value={caption}
+                    onChange={(e) => setCaption(e.target.value)}
+                    className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 text-xs"
+                  />
+                </div>
               </div>
             )}
           </div>
 
           {photos.length === 4 ? (
-            <div className="flex flex-col items-center gap-3 w-full overflow-hidden">
-              <PhotoStripCanvas
-                photos={photos}
-                theme={theme}
-                filter={selectedFilter}
-                onCanvasGenerated={handleCanvasGenerated}
-              />
+            <div className="flex flex-col items-center gap-3 w-full">
+              {/* Interactive Preview Overlay Container */}
+              <div ref={previewContainerRef} className="relative inline-block overflow-hidden">
+                <PhotoStripCanvas
+                  photos={photos}
+                  theme={theme}
+                  filter={selectedFilter}
+                  layout={layout}
+                  caption={caption}
+                  borderStyle={borderStyle}
+                  placedStickers={placedStickers}
+                  containerRef={previewContainerRef}
+                  onCanvasGenerated={handleCanvasGenerated}
+                />
+
+                {/* Draggable & Resizable Interactive Stickers */}
+                {placedStickers.map((stk) => (
+                  <InteractiveSticker
+                    key={stk.id}
+                    sticker={stk}
+                    boundsRef={previewContainerRef}
+                    onDelete={deleteSticker}
+                    onUpdate={updateSticker}
+                  />
+                ))}
+              </div>
 
               <button
                 onClick={handleDownloadStrip}
