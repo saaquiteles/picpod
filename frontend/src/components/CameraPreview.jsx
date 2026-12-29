@@ -1,49 +1,87 @@
-export function CameraPreview({ videoRef, isCameraReady, error, countdown, filterClass = '', isMirrored = true, onStart, onStop }) {
+import { Camera, Power, Sparkle } from 'lucide-react'
+
+export function CameraPreview({
+  camera: { status, videoRef, error, startCamera },
+  countdown,
+  mirror,
+  filter,
+  count,
+  flash,
+  stop,
+}) {
+  const live = status === 'live'
+  const starting = status === 'starting'
   return (
-    <div className="relative w-full max-w-md aspect-4/3 bg-slate-900 rounded-2xl overflow-hidden border border-slate-800 shadow-xl flex items-center justify-center">
-      {error ? (
-        <div className="text-center p-6">
-          <p className="text-rose-400 text-sm font-semibold mb-2">Camera Error</p>
-          <p className="text-slate-400 text-xs mb-4">{error}</p>
-          <button
-            onClick={onStart}
-            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg transition-all cursor-pointer"
-          >
-            Retry Camera
-          </button>
-        </div>
-      ) : (
-        <>
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            className={`w-full h-full object-cover transition-all duration-300 ${isMirrored ? 'scale-x-[-1]' : ''} ${filterClass}`}
-          />
-
-          {!isCameraReady && (
-            <div className="absolute inset-0 bg-slate-950/80 flex flex-col items-center justify-center gap-3">
-              <p className="text-slate-400 text-sm font-medium">Camera is offline</p>
-              <button
-                onClick={onStart}
-                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer"
-              >
-                Turn On Camera
-              </button>
-            </div>
-          )}
-
-          {/* Countdown Overlay */}
-          {countdown !== null && (
-            <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center z-20">
-              <span className="text-8xl font-black text-white drop-shadow-2xl animate-ping">
-                {countdown}
-              </span>
-            </div>
-          )}
-        </>
+    <section className="viewfinder" aria-label="Camera preview">
+      <video
+        ref={videoRef}
+        muted
+        playsInline
+        autoPlay
+        hidden={!live}
+        style={{ filter, transform: mirror ? 'scaleX(-1)' : 'none' }}
+      />
+      <div className="status">
+        <i className={live ? 'live' : ''} />
+        {live ? 'Live' : starting ? 'Connecting' : 'Camera off'}
+      </div>
+      {(live || starting) && (
+        <button className="stop" onClick={stop} aria-label="Turn off camera">
+          <Power size={18} />
+        </button>
       )}
-    </div>
-  );
+      {!live && (
+        <div className="welcome">
+          <div className="mascot" aria-hidden="true">
+            <Sparkle className="shine" fill="currentColor" />
+            <div className="camera-body">
+              <i />
+              <b />
+            </div>
+            <Sparkle className="shine small" fill="currentColor" />
+          </div>
+          <h1>
+            {error
+              ? 'Camera unavailable'
+              : starting
+                ? 'Allow camera access'
+                : 'Ready for your close-up?'}
+          </h1>
+          <p>
+            {error ||
+              (starting
+                ? 'Check your browser’s permission prompt.'
+                : 'Turn on your camera to get started.')}
+          </p>
+          {starting ? (
+            <button className="enable" onClick={stop}>
+              Cancel
+            </button>
+          ) : (
+            <button className="enable" onClick={startCamera}>
+              <Camera size={20} />
+              {error ? 'Retry camera' : 'Turn on camera'}
+            </button>
+          )}
+        </div>
+      )}
+      {live && countdown && (
+        <div className="countdown" role="status">
+          {countdown}
+        </div>
+      )}
+      {flash && <div className="flash" />}
+      <div className="progress" aria-label={count + ' of 4 photos taken'}>
+        {[0, 1, 2, 3].map((index) => (
+          <i key={index} className={index < count ? 'taken' : ''} />
+        ))}
+      </div>
+      <div className="corners" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
+    </section>
+  )
 }

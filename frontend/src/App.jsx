@@ -1,402 +1,386 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
-import { useCamera } from './hooks/useCamera';
-import { useCountdown } from './hooks/useCountdown';
-import { CameraPreview } from './components/CameraPreview';
-import { PhotoStripCanvas } from './components/PhotoStripCanvas';
-import { InteractiveSticker } from './components/InteractiveSticker';
+import { useCallback, useRef, useState } from 'react'
+import {
+  Camera,
+  CircleHelp,
+  Volume2,
+  VolumeX,
+  FlipHorizontal2,
+  Download,
+  Sparkles,
+  LayoutGrid,
+  GalleryVertical,
+  Check,
+  X,
+  Heart,
+  Images,
+  RotateCcw,
+  Timer,
+  Palette,
+  Smile,
+} from 'lucide-react'
+import { useCamera } from './hooks/useCamera'
+import { useCountdown } from './hooks/useCountdown'
+import { CameraPreview } from './components/CameraPreview'
+import { PhotoStripCanvas } from './components/PhotoStripCanvas'
+import { filters, themes, stickerPresets } from './presets'
+import sample from './assets/filter-sample.jpg'
+import './App.css'
 
-const playSound = (freq = 440, type = 'sine', duration = 0.1) => {
+const slots = [0, 1, 2, 3]
+
+function shutter() {
   try {
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.value = freq;
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
-    osc.stop(audioCtx.currentTime + duration);
-  } catch (e) {
-    console.log('Audio playback blocked:', e);
+    const audio = new AudioContext()
+    const tone = audio.createOscillator()
+    const gain = audio.createGain()
+    tone.frequency.value = 800
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.15)
+    tone.connect(gain).connect(audio.destination)
+    tone.onended = () => audio.close()
+    tone.start()
+    tone.stop(audio.currentTime + 0.15)
+  } catch {
+    // Capture still works when audio is unavailable.
   }
-};
+}
 
 export default function App() {
-  const { videoRef, isCameraReady, error, startCamera, stopCamera, capturePhoto } = useCamera();
-  const { countdown, startCountdown } = useCountdown(3);
+  const camera = useCamera()
+  const timer = useCountdown()
+  const [photos, setPhotos] = useState([])
+  const [active, setActive] = useState(false)
+  const [flash, setFlash] = useState(false)
+  const [sound, setSound] = useState(true)
+  const [mirror, setMirror] = useState(true)
+  const [ready, setReady] = useState(false)
+  const [message, setMessage] = useState('')
+  const [options, setOptions] = useState({
+    theme: 'Classic',
+    filter: 'none',
+    layout: 'strip',
+    caption: '',
+    border: 'Solid',
+    date: '',
+  })
+  const [stickers, setStickers] = useState([])
+  const editor = useRef(null)
+  const canvas = useRef(null)
+  const help = useRef(null)
+  const tray = useRef(null)
+  const nextId = useRef(0)
+  const complete = photos.length === 4
+  const live = camera.status === 'live'
+  function edit(change) {
+    setOptions((current) => ({ ...current, ...change }))
+  }
 
-  const [photos, setPhotos] = useState([]);
-  const [isSessionActive, setIsSessionActive] = useState(false);
-  const [theme, setTheme] = useState('dark');
-  const [stripDataUrl, setStripDataUrl] = useState(null);
-  const [totalSessions, setTotalSessions] = useState(0);
-  const [flash, setFlash] = useState(false);
-
-  // Customization States
-  const [selectedFilter, setSelectedFilter] = useState('normal');
-  const [isMirrored, setIsMirrored] = useState(true);
-  const [layout, setLayout] = useState('strip');
-  const [caption, setCaption] = useState('');
-  const [borderStyle, setBorderStyle] = useState('solid');
-
-  // Interactive Stickers State & Overlay Bounds Ref
-  const [placedStickers, setPlacedStickers] = useState([]);
-  const previewContainerRef = useRef(null);
-
-  const filters = [
-    { id: 'normal', name: 'Normal', css: '' },
-    { id: 'grayscale', name: 'B&W', css: 'grayscale' },
-    { id: 'sepia', name: 'Sepia', css: 'sepia' },
-    { id: 'vintage', name: 'Vintage', css: 'sepia-50 contrast-125 brightness-90' },
-    { id: 'contrast', name: 'Vivid', css: 'contrast-150' },
-    { id: 'warm', name: 'Warm Glow', css: 'sepia-30 saturate-150' },
-    { id: 'cool', name: 'Cool Wave', css: 'hue-rotate-180 saturate-120' },
-    { id: 'cyberpunk', name: 'Cyberpunk', css: 'hue-rotate-270 saturate-200' },
-  ];
-
-  const currentFilterObj = filters.find((f) => f.id === selectedFilter) || filters[0];
-
-  useEffect(() => {
-    fetch('http://localhost:8080/api/sessions/stats')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.totalSessions !== undefined) {
-          setTotalSessions(data.totalSessions);
-        }
-      })
-      .catch((err) => console.log('Backend offline or unreachable for stats:', err));
-  }, []);
-
-  const handleStartSession = async () => {
-    setIsSessionActive(true);
-    setPhotos([]);
-    setStripDataUrl(null);
-    setPlacedStickers([]);
-
-    const sessionPhotos = [];
-    const totalPhotos = 4;
-
-    for (let i = 0; i < totalPhotos; i++) {
-      await startCountdown();
-
-      playSound(800, 'square', 0.15);
-      setFlash(true);
-      setTimeout(() => setFlash(false), 150);
-
-      const photoDataUrl = capturePhoto();
-      if (photoDataUrl) {
-        sessionPhotos.push(photoDataUrl);
-        setPhotos([...sessionPhotos]);
-      }
-
-      await new Promise((res) => setTimeout(res, 800));
+  const finish = useCallback(() => {
+    setReady(true)
+    if (window.matchMedia('(max-width: 800px)').matches) {
+      editor.current?.scrollIntoView({ block: 'start' })
     }
+  }, [])
 
-    setIsSessionActive(false);
-  };
+  function stop() {
+    timer.cancel()
+    camera.stopCamera()
+    if (active && !complete) setPhotos([])
+  }
 
-  const handleCanvasGenerated = useCallback((dataUrl) => {
-    setStripDataUrl(dataUrl);
+  async function start() {
+    if (!live || active) return
+    setActive(true)
+    setMessage('')
+    setPhotos([])
+    setStickers([])
+    setReady(false)
+    edit({
+      date: new Date().toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }),
+    })
+    try {
+      for (const index of slots) {
+        if (!(await timer.startCountdown())) return
+        const frame = camera.capturePhoto(mirror)
+        if (!frame) throw new Error('Missing camera frame')
+        setPhotos((current) => [...current, frame])
+        if (sound) shutter()
+        setFlash(true)
+        if (!(await timer.wait(150))) return
+        setFlash(false)
+        if (index < 3 && !(await timer.wait(650))) return
+      }
+    } catch {
+      setMessage('Capture interrupted. Check the camera and start again.')
+      setPhotos([])
+    } finally {
+      setActive(false)
+      setFlash(false)
+    }
+  }
 
-    fetch('http://localhost:8080/api/sessions/log', { method: 'POST' })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.totalSessions !== undefined) {
-          setTotalSessions(data.totalSessions);
-        }
-      })
-      .catch((err) => console.log('Could not log session to backend:', err));
-  }, []);
+  function addSticker(emoji) {
+    const id = ++nextId.current
+    setStickers((items) => [...items, { id, emoji, x: 0.35, y: 0.35, scale: 0.24 }])
+    tray.current.close()
+  }
 
-  const handleDownloadStrip = () => {
-    if (!stripDataUrl) return;
-    const link = document.createElement('a');
-    link.href = stripDataUrl;
-    link.download = `picpod-${layout}-${Date.now()}.png`;
-    link.click();
-  };
+  function update(id, change) {
+    setStickers((items) =>
+      change
+        ? items.map((item) => (item.id === id ? { ...item, ...change } : item))
+        : items.filter((item) => item.id !== id),
+    )
+  }
 
-  // Expanded Category-Based Sticker Presets (80+ Options)
-  const stickerPresets = [
-    {
-      category: 'Vibes & Sparkles',
-      items: ['💖', '✨', '⭐', '🔥', '👑', '🎉', '📸', '⚡', '💫', '🌟', '💥', '🌈', '💎', '🎨'],
-    },
-    {
-      category: 'Expressions',
-      items: ['😎', '🥳', '🤪', '👀', '💯', '✌️', '🤟', '😇', '🤩', '🤖', '👽', '💀', '👻', '🙈'],
-    },
-    {
-      category: 'Cute & Aesthetic',
-      items: ['🐱', '🐶', '🎀', '🌸', '🧸', '🍓', '🦋', '🐰', '🐼', '🌻', '🌷', '🍒', '🐣', '🍉'],
-    },
-    {
-      category: 'Party & Props',
-      items: ['🕶️', '🎩', '👑', '🍾', '🎈', '🎁', '🍿', '🎧', '🎸', '🎤', '🍕', '🍩', '🧋', '🍦'],
-    },
-    {
-      category: 'Retro & Y2K',
-      items: ['👾', '🕹️', '📼', '📱', '💿', '🧿', '🍀', '🪩', '🔮', '🎲', '🎱', '🔥', '💖', '🚀'],
-    },
-  ];
-  // Sticker Handlers
-  const addSticker = (emoji) => {
-    const newSticker = {
-      id: `sticker-${Date.now()}`,
-      emoji,
-      x: 30,
-      y: 30,
-      width: 48,
-      height: 48,
-    };
-    setPlacedStickers((prev) => [...prev, newSticker]);
-  };
-
-  const updateSticker = (id, newProps) => {
-    setPlacedStickers((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, ...newProps } : s))
-    );
-  };
-
-  const deleteSticker = (id) => {
-    setPlacedStickers((prev) => prev.filter((s) => s.id !== id));
-  };
+  function download() {
+    const output = document.createElement('canvas')
+    output.width = canvas.current.width
+    output.height = canvas.current.height
+    const context = output.getContext('2d')
+    context.drawImage(canvas.current, 0, 0)
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    for (const sticker of stickers) {
+      const side = sticker.scale * output.width
+      context.font = side * 0.76 + 'px sans-serif'
+      context.fillText(
+        sticker.emoji,
+        sticker.x * output.width + side / 2,
+        sticker.y * output.height + side / 2,
+      )
+    }
+    const link = document.createElement('a')
+    link.href = output.toDataURL('image/png')
+    link.download = 'picpod-' + options.layout + '-' + Date.now() + '.png'
+    link.click()
+  }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center p-4 lg:p-6 gap-6 relative">
-      {flash && (
-        <div className="fixed inset-0 bg-white z-50 pointer-events-none transition-opacity duration-100 opacity-90" />
-      )}
-
-      <header className="text-center">
-        <h1 className="text-3xl lg:text-4xl font-black text-indigo-400 tracking-wider">PicPod</h1>
-        <p className="text-slate-400 text-xs lg:text-sm mt-0.5">Web-Based Photo Booth</p>
-        {totalSessions > 0 && (
-          <span className="inline-block mt-1.5 px-3 py-0.5 bg-slate-900 border border-slate-800 rounded-full text-xs text-indigo-300 font-semibold">
-            📸 {totalSessions} total strip{totalSessions > 1 ? 's' : ''} generated
-          </span>
-        )}
+    <>
+      <header>
+        <div className="nav">
+          <div className="brand">
+            <img src="/picpod.png" alt="" width="48" height="48" />
+            <span>Pic<span className="pod">Pod</span></span>
+          </div>
+          <div className="actions">
+            <button
+              aria-label="Shutter sound"
+              title="Shutter sound"
+              aria-pressed={sound}
+              disabled={active}
+              onClick={() => setSound(!sound)}
+            >
+              {sound ? <Volume2 /> : <VolumeX />}
+            </button>
+            <button onClick={() => help.current.showModal()}>
+              <CircleHelp />
+              How it works
+            </button>
+          </div>
+        </div>
       </header>
-
-      <main className="flex flex-col lg:flex-row gap-6 items-stretch justify-center w-full max-w-5xl">
-        {/* Left Column: Camera Feed & Preset Panel */}
-        <div className="flex flex-col items-center gap-4 w-full lg:w-1/2">
+      <main>
+        <div className="booth">
           <CameraPreview
-            videoRef={videoRef}
-            isCameraReady={isCameraReady}
-            error={error}
-            countdown={countdown}
-            filterClass={currentFilterObj.css}
-            isMirrored={isMirrored}
-            onStart={startCamera}
-            onStop={stopCamera}
+            camera={camera}
+            stop={stop}
+            mirror={mirror}
+            filter={options.filter}
+            countdown={timer.countdown}
+            count={photos.length}
+            flash={flash}
           />
-
-          <div className="w-full max-w-md bg-slate-900 p-4 rounded-2xl border border-slate-800 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">✨ Real-Time Filters</span>
+          <section className="filters">
+            <div className="row">
+              <h2>
+                <Sparkles />
+                Filters
+              </h2>
               <button
-                onClick={() => setIsMirrored(!isMirrored)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-                  isMirrored
-                    ? 'bg-indigo-600 border-indigo-500 text-white'
-                    : 'bg-slate-800 border-slate-700 text-slate-400'
-                }`}
+                className="mirror"
+                aria-pressed={mirror}
+                disabled={active}
+                onClick={() => setMirror(!mirror)}
               >
-                🪞 Mirror Mode
+                <FlipHorizontal2 size={17} />
+                Mirror <span className="toggle" />
               </button>
             </div>
-
-            <div className="grid grid-cols-4 gap-2">
-              {filters.map((f) => (
+            <div className="samples">
+              {filters.map(([name, filter]) => (
                 <button
-                  key={f.id}
-                  onClick={() => setSelectedFilter(f.id)}
-                  className={`py-2 px-1 rounded-xl text-xs font-medium border text-center transition-all cursor-pointer ${
-                    selectedFilter === f.id
-                      ? 'bg-indigo-600 border-indigo-400 text-white shadow-md scale-105'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-                  }`}
+                  key={name}
+                  aria-pressed={options.filter === filter}
+                  onClick={() => edit({ filter })}
                 >
-                  {f.name}
+                  <img alt="" src={sample} style={{ filter }} />
+                  {name}
+                </button>
+              ))}
+            </div>
+          </section>
+          <button className="primary" onClick={start} disabled={!live || active}>
+            {complete ? <RotateCcw /> : <Camera />}
+            {active ? 'Taking photos…' : complete ? 'Start new session' : 'Start photo session'}
+          </button>
+          {message && <p role="alert">{message}</p>}
+          <div className="details">
+            <Images />4 photos <span>·</span>
+            <Timer />
+            3s countdown
+          </div>
+        </div>
+
+        <aside ref={editor}>
+          <div className="row">
+            <h2>
+              <Images />
+              Your strip
+            </h2>
+            <div className="layouts">
+              {['strip', 'grid'].map((layout) => (
+                <button
+                  key={layout}
+                  title={layout}
+                  aria-label={layout + ' layout'}
+                  aria-pressed={options.layout === layout}
+                  onClick={() => edit({ layout })}
+                >
+                  {layout === 'strip' ? <GalleryVertical /> : <LayoutGrid />}
                 </button>
               ))}
             </div>
           </div>
-
-          <button
-            onClick={handleStartSession}
-            disabled={!isCameraReady || isSessionActive}
-            className="w-full max-w-md py-3.5 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-base font-bold rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer"
-          >
-            {isSessionActive ? 'Capturing Session...' : '🚀 Start 4-Photo Session'}
-          </button>
-        </div>
-
-        {/* Right Column: Customization & Dynamic Canvas */}
-        <div className="flex flex-col items-center justify-between gap-4 w-full lg:w-1/2 bg-slate-900 p-5 rounded-2xl border border-slate-800 lg:sticky lg:top-6 self-start max-h-[85vh] overflow-y-auto">
-          <div className="flex flex-col gap-3 w-full">
-            <div className="flex items-center justify-between w-full">
-              <h2 className="text-lg font-bold text-slate-200">Your Photo Strip</h2>
-
-              {photos.length === 4 && (
-                <div className="flex gap-1.5">
-                  {['dark', 'classic', 'retro'].map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => setTheme(t)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize border transition-all ${
-                        theme === t
-                          ? 'bg-indigo-600 border-indigo-500 text-white'
-                          : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      {t}
-                    </button>
+          <div className={'paper-area ' + (complete ? 'finished' : '')}>
+            {complete ? (
+              <PhotoStripCanvas
+                canvasRef={canvas}
+                photos={photos}
+                options={options}
+                stickers={stickers}
+                update={update}
+                onReady={finish}
+              />
+            ) : (
+              <>
+                <Sparkles className="doodle stars" />
+                <Heart className="doodle heart" />
+                <div
+                  className={'paper ' + options.layout}
+                  style={{ background: themes[options.theme][0], color: themes[options.theme][1] }}
+                >
+                  {slots.map((index) => (
+                    <div key={index}>
+                      {photos[index] ? (
+                        <img
+                          src={photos[index]}
+                          style={{ filter: options.filter }}
+                          alt={'Shot ' + (index + 1)}
+                        />
+                      ) : (
+                        index + 1
+                      )}
+                    </div>
                   ))}
+                  <strong>PicPod</strong>
                 </div>
-              )}
-            </div>
-
-            {/* Customization Options Bar */}
-            {photos.length === 4 && (
-              <div className="flex flex-col gap-2.5 bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs">
-                {/* Layout & Border Controls */}
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1">
-                    <span className="text-slate-400 font-medium mr-1">Layout:</span>
-                    <button
-                      onClick={() => setLayout('strip')}
-                      className={`px-2 py-1 rounded-md border font-semibold ${
-                        layout === 'strip' ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-900 border-slate-800 text-slate-400'
-                      }`}
-                    >
-                      1x4 Strip
-                    </button>
-                    <button
-                      onClick={() => setLayout('grid')}
-                      className={`px-2 py-1 rounded-md border font-semibold ${
-                        layout === 'grid' ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-900 border-slate-800 text-slate-400'
-                      }`}
-                    >
-                      2x2 Grid
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <span className="text-slate-400 font-medium mr-1">Border:</span>
-                    {['solid', 'double', 'none'].map((b) => (
-                      <button
-                        key={b}
-                        onClick={() => setBorderStyle(b)}
-                        className={`px-2 py-1 rounded-md border font-semibold capitalize ${
-                          borderStyle === b ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-900 border-slate-800 text-slate-400'
-                        }`}
-                      >
-                        {b}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Mass Sticker Picker Tray */}
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-400 font-medium text-xs">Add Stickers:</span>
-                    {placedStickers.length > 0 && (
-                      <button
-                        onClick={() => setPlacedStickers([])}
-                        className="text-[10px] font-bold text-rose-400 hover:text-rose-300 underline cursor-pointer"
-                      >
-                        Clear All ({placedStickers.length})
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex flex-col gap-2 bg-slate-900 p-2.5 rounded-xl border border-slate-800 max-h-48 overflow-y-auto custom-scrollbar">
-                    {stickerPresets.map((group) => (
-                      <div key={group.category} className="flex flex-col gap-1">
-                        <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">
-                          {group.category}
-                        </span>
-                        <div className="flex flex-wrap gap-1.5 py-0.5">
-                          {group.items.map((emoji, idx) => (
-                            <button
-                              key={`${group.category}-${idx}`}
-                              onClick={() => addSticker(emoji)}
-                              className="w-8 h-8 flex items-center justify-center bg-slate-950 hover:bg-indigo-600/30 border border-slate-800 hover:border-indigo-500/50 rounded-lg text-lg transition-all active:scale-90 cursor-pointer shrink-0"
-                              title={`Add ${emoji}`}
-                            >
-                              {emoji}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Caption Input */}
-                <div className="flex items-center gap-2">
-                  <span className="text-slate-400 font-medium">Caption:</span>
-                  <input
-                    type="text"
-                    maxLength={25}
-                    placeholder="e.g. PicPod Memories"
-                    value={caption}
-                    onChange={(e) => setCaption(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 text-xs"
-                  />
-                </div>
-              </div>
+              </>
             )}
           </div>
-
-          {photos.length === 4 ? (
-            <div className="flex flex-col items-center gap-3 w-full">
-              {/* Interactive Preview Overlay Container */}
-              <div ref={previewContainerRef} className="relative inline-block overflow-hidden">
-                <PhotoStripCanvas
-                  photos={photos}
-                  theme={theme}
-                  filter={selectedFilter}
-                  layout={layout}
-                  caption={caption}
-                  borderStyle={borderStyle}
-                  placedStickers={placedStickers}
-                  containerRef={previewContainerRef}
-                  onCanvasGenerated={handleCanvasGenerated}
-                />
-
-                {/* Draggable & Resizable Interactive Stickers */}
-                {placedStickers.map((stk) => (
-                  <InteractiveSticker
-                    key={stk.id}
-                    sticker={stk}
-                    boundsRef={previewContainerRef}
-                    onDelete={deleteSticker}
-                    onUpdate={updateSticker}
-                  />
-                ))}
-              </div>
-
+          <div className="colors" aria-label="Strip color">
+            {Object.keys(themes).map((theme) => (
               <button
-                onClick={handleDownloadStrip}
-                disabled={!stripDataUrl}
-                className="w-full max-w-64 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 text-white text-sm font-bold rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                key={theme}
+                title={theme}
+                aria-label={theme}
+                aria-pressed={theme === options.theme}
+                onClick={() => edit({ theme })}
+                style={{ background: themes[theme][0], color: themes[theme][1] }}
               >
-                📥 Download Photo Strip
+                {theme === options.theme && <Check size={16} />}
+              </button>
+            ))}
+          </div>
+          {complete && (
+            <div className="edit">
+              <input
+                aria-label="Caption"
+                placeholder="Add a caption"
+                maxLength={25}
+                value={options.caption}
+                onChange={(event) => edit({ caption: event.target.value })}
+              />
+              <div className="row">
+                <label>
+                  <Palette size={16} /> Border
+                  <select
+                    value={options.border}
+                    onChange={(event) => edit({ border: event.target.value })}
+                  >
+                    <option>Solid</option>
+                    <option>Double</option>
+                    <option>None</option>
+                  </select>
+                </label>
+                <button onClick={() => tray.current.showModal()}>
+                  <Smile size={17} />
+                  Stickers
+                </button>
+              </div>
+              <button className="primary" disabled={!ready} onClick={download}>
+                <Download />
+                Download PNG
               </button>
             </div>
-          ) : (
-            <div className="w-full max-w-64 h-80 bg-slate-950 rounded-xl border border-dashed border-slate-800 flex flex-col items-center justify-center gap-2 text-slate-600 my-auto">
-              <span className="text-2xl">🎞️</span>
-              <p className="text-xs font-medium">Complete a session to generate strip</p>
-            </div>
           )}
-        </div>
+        </aside>
       </main>
-    </div>
-  );
+      <dialog ref={help} aria-label="How it works">
+        <div className="row">
+          <h2>How it works</h2>
+          <button aria-label="Close" onClick={() => help.current.close()}>
+            <X />
+          </button>
+        </div>
+        <ol>
+          <li>Turn on your camera and allow access. Your photos stay in this browser.</li>
+          <li>
+            Choose a filter and set Mirror. Start a session and pose for four photos, each with a
+            three-second countdown.
+          </li>
+          <li>
+            Pick a strip or grid, choose a color and add a caption or stickers. Drag stickers to
+            move and resize them.
+          </li>
+          <li>Download your PNG before starting another session.</li>
+        </ol>
+      </dialog>
+      <dialog ref={tray} aria-label="Stickers">
+        <div className="row">
+          <h2>Stickers</h2>
+          <button aria-label="Close" onClick={() => tray.current.close()}>
+            <X />
+          </button>
+        </div>
+        {stickers.length > 0 && <button onClick={() => setStickers([])}>Clear all stickers</button>}
+        {stickerPresets.map((group) => (
+          <section key={group.category}>
+            <h3>{group.category}</h3>
+            <div className="emoji">
+              {group.items.map((item) => (
+                <button key={item} onClick={() => addSticker(item)}>
+                  {item}
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+      </dialog>
+    </>
+  )
 }

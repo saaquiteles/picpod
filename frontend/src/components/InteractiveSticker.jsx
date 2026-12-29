@@ -1,50 +1,49 @@
-import { Rnd } from 'react-rnd';
+import { Rnd } from 'react-rnd'
+import { X } from 'lucide-react'
 
-export function InteractiveSticker({ sticker, boundsRef, onDelete, onUpdate }) {
-  const fontSize = Math.max(16, Math.floor(sticker.height * 0.7));
-
-  const handleDelete = (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    onDelete(sticker.id);
-  };
-
+export function InteractiveSticker({ item, size, update }) {
+  const side = item.scale * size.width
+  const position = { x: item.x * size.width, y: item.y * size.height }
+  function move(x, y, width = side) {
+    update(item.id, {
+      x: Math.max(0, Math.min(x, size.width - width)) / size.width,
+      y: Math.max(0, Math.min(y, size.height - width)) / size.height,
+      scale: width / size.width,
+    })
+  }
+  function keyDown(event) {
+    const shifts = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }
+    const delta = shifts[event.key]
+    if (!delta) return
+    event.preventDefault()
+    move(position.x + delta[0], position.y + delta[1])
+  }
   return (
     <Rnd
-      bounds={boundsRef.current ? 'parent' : undefined}
-      size={{ width: sticker.width, height: sticker.height }}
-      position={{ x: sticker.x, y: sticker.y }}
-      onDragStop={(e, d) => onUpdate(sticker.id, { x: d.x, y: d.y })}
-      onResizeStop={(e, direction, ref, delta, position) => {
-        onUpdate(sticker.id, {
-          width: parseInt(ref.style.width, 10),
-          height: parseInt(ref.style.height, 10),
-          ...position,
-        });
-      }}
-      lockAspectRatio={true}
-      minWidth={24}
-      minHeight={24}
-      className="group absolute flex items-center justify-center border border-dashed border-indigo-400/60 hover:border-indigo-400 rounded-lg cursor-move select-none z-30"
+      bounds="parent"
+      className="sticker"
+      position={position}
+      size={{ width: side, height: side }}
+      lockAspectRatio
+      minWidth={22}
+      maxWidth={size.width * 0.65}
+      cancel="button"
+      onDragStop={(_, point) => move(point.x, point.y)}
+      onResizeStop={(_, direction, element, delta, point) =>
+        move(point.x, point.y, element.offsetWidth)
+      }
     >
       <span
-        className="pointer-events-none leading-none flex items-center justify-center w-full h-full"
-        style={{ fontSize: `${fontSize}px` }}
+        style={{ fontSize: side * 0.76 }}
+        tabIndex={0}
+        onKeyDown={keyDown}
+        aria-label="Move sticker with arrow keys"
       >
-        {sticker.emoji}
+        {item.emoji}
       </span>
-
-      {/* Delete button with event propagation stops */}
-      <button
-        type="button"
-        onClick={handleDelete}
-        onMouseDown={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-        onTouchStart={(e) => e.stopPropagation()}
-        className="absolute -top-2 -right-2 bg-rose-600 hover:bg-rose-500 text-white rounded-full w-5 h-5 text-[10px] font-bold flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-md z-40"
-      >
-        ✕
+      <button type="button" aria-label="Remove sticker" onClick={() => update(item.id, null)}>
+        <X size={14} aria-hidden="true" />
       </button>
     </Rnd>
-  );
+  )
 }

@@ -1,121 +1,35 @@
-# PicPod 📸
+# PicPod
 
-PicPod is a full-stack, web-based interactive photo booth application. Users can run automated 3-photo camera sessions, apply custom visual themes, and generate compiled vertical photo strips directly within the browser using modern HTML5 Canvas APIs.
+PicPod is a browser photo booth. Turn on a webcam, take four pictures on three-second countdowns, choose a vertical strip or 2×2 grid, and decorate the result with themes, filters, borders, a caption and movable stickers. Capture, editing and PNG export run locally in your browser. Reloading clears the session.
 
----
+**Using the booth.** Choose a filter and mirror setting, then start a photo session. After four shots, choose a strip or grid and a frame color, add a caption or stickers, and select **Download PNG**. Download before starting a new session. The power button stops the camera. [Current implementation and handoff](docs/changes.md)
 
-## 🛠️ Tech Stack
+## Run the browser app
 
-### Frontend
+The assessment used Node **24.24.0** and npm **11.21.3**. The lockfile specifies React 19.2.8, Vite 8.2.2 and Tailwind 4.3.3. From the repository root run:
 
-* **Framework:** React 18 (Vite)
-* **Styling:** Tailwind CSS
-* **APIs:** HTML5 MediaDevices (`getUserMedia`), HTML5 Canvas API
-
-### Backend
-
-* **Framework:** Java 21 (Spring Boot 3)
-* **Build Tool:** Apache Maven (`mvnw`)
-* **REST APIs:** Spring Web (`@RestController`)
-
----
-
-## ✨ Features Implemented
-
-* **Phase 1 — Project Architecture & Health Check:** Spring Boot REST backend configured on Java 21 with live `/api/health` monitoring endpoint.
-* **Phase 2 — Web Camera Integration:** Real-time webcam streaming with clean lifecycle hook cleanup, device permission error handling, and mirrored live preview.
-* **Phase 3 — Automated Session & Countdown:** 3-second visual countdown overlay preceding an automated 3-shot photo capture loop.
-* **Phase 4 — Photo Strip Generation:** Dynamic HTML5 Canvas rendering engine that stitches individual snapshots into vertical photo strips with dynamic theme toggling (`dark`, `classic`, `retro`) and date branding.
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-* **Java 21 JDK**
-* **Node.js** (v18+)
-
----
-
-### Running the Backend
-
-1. Navigate to the backend directory:
-```bash
-cd backend
-
-```
-
-
-2. Run the Spring Boot application wrapper:
-```cmd
-.\mvnw.cmd spring-boot:run
-
-```
-
-
-3. Verify backend health by visiting `http://localhost:8080/api/health`.
-
----
-
-### Running the Frontend
-
-1. Navigate to the frontend directory:
-```bash
+```sh
 cd frontend
-
-```
-
-
-2. Install dependencies:
-```bash
-npm install
-
-```
-
-
-3. Start the Vite development server:
-```bash
+npm ci
 npm run dev
-
 ```
 
+Open the URL Vite prints (usually `http://localhost:5173`), select **Turn on camera**, grant video permission and select **Start photo session**. Use localhost or HTTPS for camera access.
 
-4. Open `http://localhost:5173` in your browser.
+## Build and publish
 
----
+From `frontend`, run `npm run lint`, then `npm run build`. Use `npm run preview` to inspect the generated site. Publish the contents of `frontend/dist/` at the root of an HTTPS static host. Only the static files are needed. After the page loads, the booth can finish a session offline. Opening the page again requires access to the hosted assets.
 
-## 📁 Repository Structure
+## Find your way around
 
-```text
-picpod/
-├── backend/
-│   ├── src/main/java/com/picpod/backend/
-│   │   ├── BackendApplication.java
-│   │   └── controller/
-│   │       └── HealthController.java
-│   └── pom.xml
-└── frontend/
-    ├── src/
-    │   ├── components/
-    │   │   ├── CameraPreview.jsx
-    │   │   ├── Countdown.jsx
-    │   │   └── PhotoStripCanvas.jsx
-    │   ├── hooks/
-    │   │   ├── useCamera.js
-    │   │   └── useCountdown.js
-    │   ├── App.jsx
-    │   └── main.jsx
-    └── package.json
+| If you need to… | Start here |
+|---|---|
+| Understand the system, read source in order or locate a feature | [System, source and feature guide](docs/system-guide.md) |
+| Diagnose camera, PNG, sticker or release symptoms | [Troubleshooting guide](docs/troubleshooting.md) |
+| See verified findings, review coverage, health metrics and open questions | [Engineering assessment](docs/modernization/assessment.md) |
+| Choose the next issue by impact, confidence and acceptance criteria | [Prioritized issue register](docs/modernization/issues.md) |
+| Compare alternatives or review proposed architecture and ADRs | [Architecture and decisions](docs/modernization/design.md) |
+| Estimate, sequence, verify and roll back improvements | [Implementation roadmap and delivery risks](docs/modernization/roadmap.md) |
+| Locate previous functionality, document a change or conduct a handoff | [Change register, migration map and exercises](docs/changes.md) |
 
-```
-
----
-
-**Atomic Commit**
-
-```bash
-git add README.md
-git commit -m "docs: update README with copy-paste clean formatting"
-
-```
+The assessment and original issue register describe revision `90b8844`. The frontend-only decision in the change register supersedes the original server roadmap.

@@ -1,26 +1,36 @@
-import { useState, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react'
 
-export const useCountdown = (initialSeconds = 3) => {
-  const [countdown, setCountdown] = useState(null);
+export function useCountdown() {
+  const pending = useRef(null)
+  const [countdown, setCountdown] = useState(null)
 
-  // Helper function that returns a Promise resolving after the countdown completes
-  const startCountdown = useCallback(() => {
+  const cancel = useCallback(() => {
+    pending.current?.(false)
+    setCountdown(null)
+  }, [])
+
+  useEffect(() => cancel, [cancel])
+
+  function wait(ms) {
     return new Promise((resolve) => {
-      let current = initialSeconds;
-      setCountdown(current);
+      const timer = setTimeout(() => finish(true), ms)
+      function finish(completed) {
+        clearTimeout(timer)
+        pending.current = null
+        resolve(completed)
+      }
+      pending.current = finish
+    })
+  }
 
-      const timer = setInterval(() => {
-        current -= 1;
-        if (current > 0) {
-          setCountdown(current);
-        } else {
-          clearInterval(timer);
-          setCountdown(null);
-          resolve(); // Countdown finished!
-        }
-      }, 1000);
-    });
-  }, [initialSeconds]);
+  async function startCountdown() {
+    for (let seconds = 3; seconds > 0; seconds--) {
+      setCountdown(seconds)
+      if (!(await wait(1000))) return false
+    }
+    setCountdown(null)
+    return true
+  }
 
-  return { countdown, startCountdown };
-};
+  return { countdown, startCountdown, wait, cancel }
+}

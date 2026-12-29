@@ -1,17 +1,355 @@
-@import "tailwindcss"; 
+@import 'tailwindcss';
+@import '@fontsource-variable/dm-sans/index.css';
+@import '@fontsource-variable/nunito/index.css';
 
-/* Custom subtle scrollbar for sticker drawer */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 5px;
+:root {
+  font-family: 'DM Sans Variable', sans-serif;
+  color: #29253b;
+  --purple: #7149e6;
+  --round: 'Nunito Variable', sans-serif;
+  background: #faf9fd;
 }
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6);
-  border-radius: 4px;
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    transform 0.18s;
 }
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(99, 102, 241, 0.4);
-  border-radius: 4px;
+button:disabled {
+  cursor: default;
 }
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(99, 102, 241, 0.8);
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #9976ff;
+  outline-offset: 3px;
+}
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+h1,
+h2,
+h3 {
+  font-family: var(--round);
+  font-weight: 900;
+}
+h2,
+.brand,
+.row,
+.nav,
+.actions,
+.details,
+.layouts,
+.colors,
+.status,
+label {
+  display: flex;
+  align-items: center;
+}
+h2 {
+  gap: 9px;
+  font-size: 20px;
+  letter-spacing: -0.6px;
+}
+h2 svg {
+  color: var(--purple);
+  width: 21px;
+}
+.row,
+.nav {
+  justify-content: space-between;
+}
+header {
+  background: white;
+  border-bottom: 1px solid #eae7f1;
+}
+.nav,
+main {
+  width: min(1110px, 92%);
+  margin: auto;
+}
+.nav {
+  height: 78px;
+}
+.brand {
+  font: 1000 32px var(--round);
+  letter-spacing: -1.7px;
+  gap: 10px;
+}
+.brand .pod {
+  color: var(--purple);
+}
+.actions {
+  gap: 12px;
+}
+.actions button,
+.edit input,
+.edit .row > * {
+  border: 1px solid #e4e0ed;
+  background: white;
+  border-radius: 14px;
+  font-size: 14px;
+  min-height: 41px;
+  padding: 0 15px;
+}
+.actions button:first-of-type {
+  width: 41px;
+  padding: 0;
+}
+.actions svg {
+  width: 19px;
+}
+.actions button:hover,
+.edit .row > *:hover {
+  background: #f3efff;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 2.14fr) minmax(320px, 1fr);
+  gap: 28px;
+  padding: 32px 0;
+  align-items: start;
+}
+.booth {
+  min-width: 0;
+}
+.viewfinder {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 26px;
+  aspect-ratio: 1.78;
+  color: white;
+  background: radial-gradient(ellipse at center, #39344f 0%, #242236 75%);
+}
+.viewfinder::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#ffffff10 1px, transparent 1.3px) 0 0/18px 18px;
+  z-index: -1;
+}
+video,
+.countdown,
+.flash {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+video {
+  object-fit: contain;
+}
+.countdown {
+  display: grid;
+  place-items: center;
+  background: #17102f40;
+  font: 900 96px var(--round);
+}
+.flash {
+  background: #ffffffbf;
+}
+.status,
+.stop {
+  position: absolute;
+  top: 24px;
+  background: #14132299;
+  border-radius: 30px;
+  padding: 7px 13px;
+  font-size: 12px;
+  gap: 8px;
+  font-weight: 600;
+  z-index: 2;
+}
+.status {
+  left: 26px;
+}
+.stop {
+  right: 26px;
+  padding: 10px;
+}
+.status i,
+.progress i {
+  width: 8px;
+  height: 8px;
+  background: #b5b3c3;
+  border-radius: 50%;
+}
+.status .live {
+  background: #72eabd;
+}
+.progress {
+  position: absolute;
+  bottom: 24px;
+  display: flex;
+  gap: 9px;
+}
+.progress i {
+  background: #ffffff45;
+}
+.progress .taken {
+  background: white;
+}
+.corners {
+  position: absolute;
+  inset: 24px;
+  pointer-events: none;
+}
+.corners i {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: solid #ffffff54;
+  border-width: 0 0 2px 2px;
+  border-radius: 0 0 0 10px;
+  bottom: 0;
+}
+.corners i:nth-child(2) {
+  right: 0;
+  transform: rotate(-90deg);
+}
+.corners i:nth-child(3),
+.corners i:nth-child(4) {
+  display: none;
+}
+.welcome {
+  text-align: center;
+  position: relative;
+  padding: 12px;
+}
+.welcome h1 {
+  font-size: clamp(23px, 2.2vw, 32px);
+  letter-spacing: -1px;
+}
+.welcome p {
+  color: #d2cfe1;
+  font-size: 15px;
+  margin: 3px 0 22px;
+}
+.mascot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 94px;
+  width: 136px;
+  margin: 0 auto 10px;
+}
+.camera-body {
+  position: relative;
+  width: 86px;
+  height: 59px;
+  border-radius: 16px;
+  transform: rotate(-10deg);
+  background: linear-gradient(#e7dbff, #ba99ff);
+  box-shadow:
+    inset 0 -5px #9874dd,
+    0 8px 18px #19152752;
+}
+.camera-body::before,
+.camera-body::after,
+.camera-body i,
+.camera-body b {
+  content: '';
+  position: absolute;
+}
+.camera-body::before {
+  width: 32px;
+  height: 13px;
+  background: #e5d7ff;
+  left: 27px;
+  top: -9px;
+  border-radius: 8px 8px 0 0;
+}
+.camera-body::after {
+  width: 42px;
+  height: 42px;
+  left: 22px;
+  top: 7px;
+  background:
+    radial-gradient(circle at 31% 29%, white 0 9%, transparent 10%),
+    radial-gradient(circle at 65% 70%, #a083ec, #413862 60%);
+  border-radius: 50%;
+  border: 5px solid #fff5ff;
+  box-shadow: 0 2px 0 #8664ca;
+}
+.camera-body b {
+  width: 14px;
+  height: 6px;
+  left: 9px;
+  top: -4px;
+  border-radius: 4px 4px 0 0;
+  background: #ffafc9;
+}
+.camera-body i {
+  top: 10px;
+  right: 9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff9e7;
+}
+.shine {
+  position: absolute;
+  color: #ffda78;
+  top: 0;
+  right: 3px;
+}
+.shine.small {
+  width: 16px;
+  top: 51px;
+  left: 0;
+  color: #ffb3db;
+}
+.enable,
+.primary {
+  background: var(--purple);
+  color: white;
+  min-height: 50px;
+  font-size: 16px;
+  font-weight: 750;
+  border-radius: 15px;
+  padding: 0 24px;
+  gap: 10px;
+}
+.enable {
+  background: #855bfa;
+  box-shadow:
+    inset 0 1px #ffffff45,
+    0 4px 12px #1e12363b;
+}
+.primary {
+  width: 100%;
+  min-height: 56px;
+}
+.primary svg {
+  width: 21px;
+}
+.enable:hover,
+.primary:hover:not(:disabled) {
+  background: #613bd7;
+}
+.primary:disabled {
+  background: #e6e2f0;
+  color: #756d89;
+}
+.details {
+  justify-content: center;
+  margin-top: 12px;
+  gap: 7px;
+  color: #777089;
+  font-size: 13px;
+}
+.details svg {
+  width: 15px;
+}
+.details span {
+  margin: 0 4px;
 }
