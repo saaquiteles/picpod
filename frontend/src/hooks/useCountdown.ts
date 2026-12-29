@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 export function useCountdown() {
-  const pending = useRef(null)
-  const [countdown, setCountdown] = useState(null)
+  const pending = useRef<((completed: boolean) => void) | null>(null)
+  const [countdown, setCountdown] = useState<number | null>(null)
 
   const cancel = useCallback(() => {
     pending.current?.(false)
@@ -11,10 +11,10 @@ export function useCountdown() {
 
   useEffect(() => cancel, [cancel])
 
-  function wait(ms) {
-    return new Promise((resolve) => {
+  function wait(ms: number) {
+    return new Promise<boolean>((resolve) => {
       const timer = setTimeout(() => finish(true), ms)
-      function finish(completed) {
+      function finish(completed: boolean) {
         clearTimeout(timer)
         pending.current = null
         resolve(completed)

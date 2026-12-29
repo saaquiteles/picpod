@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 export function useCamera() {
-  const videoRef = useRef(null)
-  const stream = useRef(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const stream = useRef<MediaStream | null>(null)
   const request = useRef(0)
-  const [status, setStatus] = useState('off')
+  const [status, setStatus] = useState<'off' | 'starting' | 'live'>('off')
   const [error, setError] = useState('')
 
   const stopCamera = useCallback(() => {
@@ -30,6 +30,11 @@ export function useCamera() {
         media.getTracks().forEach((track) => track.stop())
         return
       }
+      const video = videoRef.current
+      if (!video) {
+        media.getTracks().forEach(track => track.stop())
+        return
+      }
       stream.current = media
       media.getVideoTracks()[0].onended = () => {
         if (id === request.current) {
@@ -37,27 +42,28 @@ export function useCamera() {
           setError('Camera disconnected. Reconnect it and try again.')
         }
       }
-      videoRef.current.srcObject = media
-      await videoRef.current.play()
+      video.srcObject = media
+      await video.play()
       if (id === request.current) setStatus('live')
     } catch (error) {
       if (id !== request.current) return
       stopCamera()
       setError(
-        error.name === 'NotAllowedError'
+        error instanceof DOMException && error.name === 'NotAllowedError'
           ? 'Allow camera access in your browser settings, then retry.'
           : 'Check your camera and open PicPod on HTTPS or localhost.',
       )
     }
   }
 
-  function capturePhoto(mirror) {
+  function capturePhoto(mirror: boolean) {
     const video = videoRef.current
     if (!video?.videoWidth || video.readyState < 2 || !stream.current?.active) return null
     const canvas = document.createElement('canvas')
     canvas.width = video.videoWidth
     canvas.height = video.videoHeight
     const context = canvas.getContext('2d')
+    if (!context) return null
     if (mirror) {
       context.translate(canvas.width, 0)
       context.scale(-1, 1)

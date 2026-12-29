@@ -16,9 +16,11 @@ npm run dev
 
 Open the URL Vite prints (usually `http://localhost:5173`), select **Turn on camera**, grant video permission and select **Start photo session**. Use localhost or HTTPS for camera access.
 
-## Build and publish
+## Test the installable build locally
 
-From `frontend`, run `npm run lint`, then `npm run build`. Use `npm run preview` to inspect the generated site. Publish the contents of `frontend/dist/` at the root of an HTTPS static host. Only the static files are needed. After the page loads, the booth can finish a session offline. Opening the page again requires access to the hosted assets.
+From `frontend`, run `npm run typecheck`, `npm run lint`, and `npm run build`. Start `npm run preview` and open the printed localhost URL while online. Wait for the service worker to finish caching assets. The browser can then install PicPod or reopen the same URL offline. Use the production preview to test offline behavior. Vite development mode serves the editing workflow.
+
+PicPod saves mirror, shutter sound and layout preferences in localStorage. Photos, captions and stickers remain in memory until you download the PNG or leave the page.
 
 ## Find your way around
 

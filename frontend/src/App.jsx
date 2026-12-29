@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import {
   Camera,
   CircleHelp,
@@ -18,6 +18,7 @@ import {
   Palette,
   Smile,
 } from 'lucide-react'
+import { preferencesReducer, readPreferences, savePreferences } from './preferences'
 import { useCamera } from './hooks/useCamera'
 import { useCountdown } from './hooks/useCountdown'
 import { CameraPreview } from './components/CameraPreview'
@@ -50,14 +51,15 @@ export default function App() {
   const [photos, setPhotos] = useState([])
   const [active, setActive] = useState(false)
   const [flash, setFlash] = useState(false)
-  const [sound, setSound] = useState(true)
-  const [mirror, setMirror] = useState(true)
+  const [preferences, updatePreferences] = useReducer(preferencesReducer, undefined, readPreferences)
+  const { sound, mirror, layout } = preferences
+  useEffect(() => savePreferences(preferences), [preferences])
   const [ready, setReady] = useState(false)
   const [message, setMessage] = useState('')
   const [options, setOptions] = useState({
     theme: 'Classic',
     filter: 'none',
-    layout: 'strip',
+    layout,
     caption: '',
     border: 'Solid',
     date: '',
@@ -71,6 +73,7 @@ export default function App() {
   const complete = photos.length === 4
   const live = camera.status === 'live'
   function edit(change) {
+    if (change.layout) updatePreferences({ layout: change.layout })
     setOptions((current) => ({ ...current, ...change }))
   }
 
@@ -173,7 +176,7 @@ export default function App() {
               title="Shutter sound"
               aria-pressed={sound}
               disabled={active}
-              onClick={() => setSound(!sound)}
+              onClick={() => updatePreferences({ sound: !sound })}
             >
               {sound ? <Volume2 /> : <VolumeX />}
             </button>
@@ -205,7 +208,7 @@ export default function App() {
                 className="mirror"
                 aria-pressed={mirror}
                 disabled={active}
-                onClick={() => setMirror(!mirror)}
+                onClick={() => updatePreferences({ mirror: !mirror })}
               >
                 <FlipHorizontal2 size={17} />
                 Mirror <span className="toggle" />

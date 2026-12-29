@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'motion/react'
 import { Camera, Power, Sparkle } from 'lucide-react'
 
 export function CameraPreview({
@@ -9,6 +10,7 @@ export function CameraPreview({
   flash,
   stop,
 }) {
+  const reduceMotion = useReducedMotion()
   const live = status === 'live'
   const starting = status === 'starting'
   return (
@@ -66,9 +68,16 @@ export function CameraPreview({
         </div>
       )}
       {live && countdown && (
-        <div className="countdown" role="status">
+        <motion.div
+          key={countdown}
+          className="countdown"
+          role="status"
+          initial={reduceMotion ? false : { opacity: 0.65, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.18 }}
+        >
           {countdown}
-        </div>
+        </motion.div>
       )}
       {flash && <div className="flash" />}
       <div className="progress" aria-label={count + ' of 4 photos taken'}>
